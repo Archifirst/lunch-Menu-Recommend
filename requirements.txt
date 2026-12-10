@@ -1,5 +1,0 @@
-streamlit
-requests
-beautifulsoup4
-folium
-streamlit-folium
