@@ -1,0 +1,9 @@
+{
+  "name": "lunch-menu-recommend",
+  "version": "2.0.0",
+  "private": true,
+  "description": "오늘 점심 뭐 먹지? (점메추) - PWA + Vercel Serverless",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "name": "오늘 점심 뭐 먹지? - 점메추",
+  "short_name": "점메추",
+  "description": "고민되는 점심 메뉴와 검증된 주변 밥집을 랜덤으로 골라드립니다.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF8F5",
+  "theme_color": "#E86A3E",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

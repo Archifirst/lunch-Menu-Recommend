@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>오늘 점심 뭐 먹지? - 점메추</title>
+  <meta name="description" content="고민되는 점심 메뉴와 검증된 주변 밥집을 랜덤으로 골라드립니다." />
+  <meta name="theme-color" content="#E86A3E" />
+
+  <!-- PWA & iOS 홈 화면 추가 설정 -->
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <link rel="apple-touch-icon" href="/logo.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="점메추" />
+
+  <!-- Leaflet 지도 라이브러리 -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main class="app-container">
+    <!-- 상단 헤더 -->
+    <header class="app-header">
+      <div class="header-top">
+        <h1 class="app-title">🍱 오늘 점심 뭐 먹지?</h1>
+        <button id="btn-install-pwa" class="install-pill hidden" type="button">📲 앱 설치</button>
+      </div>
+      <p class="app-subtitle">고민되는 점심 메뉴와 검증된 주변 밥집을 랜덤으로 골라드립니다.</p>
+    </header>
+
+    <!-- iOS 홈 화면 설치 안내 배너 (Safari 브라우저 접속 시에만 표시) -->
+    <div id="ios-install-banner" class="ios-banner hidden">
+      <div class="ios-banner-text">
+        📱 <b>앱처럼 설치하기:</b> Safari 하단 <b>공유(⬆️)</b> → <b>홈 화면에 추가</b>
+      </div>
+      <button id="btn-close-ios-banner" class="ios-banner-close" type="button" aria-label="안내 닫기">✕</button>
+    </div>
+
+    <!-- API 키 미설정 경고 배너 -->
+    <div id="api-warning-banner" class="warning-box hidden">
+      <span class="warning-icon">⚠️</span>
+      <span id="api-warning-text" class="warning-text"></span>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- [뷰 1]: 옵션 선택 화면 -->
+    <!-- ============================================================ -->
+    <section id="selection-view">
+      <!-- 1. 위치 입력 -->
+      <div class="card">
+        <div class="section-title">📍 위치</div>
+        <div class="location-row">
+          <input
+            id="region-input"
+            type="text"
+            class="text-input"
+            placeholder="예시) 테헤란로 152, 역삼동 737, 홍대입구역"
+            autocomplete="off"
+            enterkeyhint="done"
+          />
+          <button id="btn-gps" type="button" class="gps-btn">내 위치 찾기</button>
+        </div>
+      </div>
+
+      <!-- 2. 탐색 반경 (동적 표시) -->
+      <div id="radius-card" class="card hidden">
+        <div class="section-title">📏 탐색 반경</div>
+        <div class="btn-grid cols-4" id="radius-group">
+          <button type="button" class="opt-btn" data-radius="인근">🚶 인근</button>
+          <button type="button" class="opt-btn active" data-radius="근거리">🚲 근거리</button>
+          <button type="button" class="opt-btn" data-radius="원거리">🚗 원거리</button>
+          <button type="button" class="opt-btn" data-radius="직접 입력">직접 입력</button>
+        </div>
+        <div id="custom-radius-wrap" class="custom-radius-wrap hidden">
+          <label for="custom-radius-input" class="custom-radius-label">희망 반경 (0.2 ~ 10.0 km)</label>
+          <div class="custom-radius-controls">
+            <button type="button" id="btn-radius-minus" class="stepper-btn" aria-label="반경 줄이기">−</button>
+            <input
+              id="custom-radius-input"
+              type="number"
+              class="text-input custom-radius-input"
+              min="0.2"
+              max="10.0"
+              step="0.2"
+              value="2.0"
+            />
+            <span class="unit-label">km</span>
+            <button type="button" id="btn-radius-plus" class="stepper-btn" aria-label="반경 늘리기">+</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 음식 종류 -->
+      <div class="card">
+        <div class="section-title">🍴 음식 종류</div>
+        <div class="btn-grid cols-4" id="cuisine-group">
+          <button type="button" class="opt-btn" data-cuisine="한식">한식</button>
+          <button type="button" class="opt-btn" data-cuisine="중식">중식</button>
+          <button type="button" class="opt-btn" data-cuisine="일식">일식</button>
+          <button type="button" class="opt-btn" data-cuisine="양식">양식</button>
+          <button type="button" class="opt-btn" data-cuisine="동남아식">동남아식</button>
+          <button type="button" class="opt-btn" data-cuisine="인도식">인도식</button>
+          <button type="button" class="opt-btn" data-cuisine="멕시코식">멕시코식</button>
+          <button type="button" class="opt-btn" data-cuisine="상관없음">상관없음</button>
+        </div>
+      </div>
+
+      <!-- 4. 음식 가격 -->
+      <div class="card">
+        <div class="section-title">💵 음식 가격(식사 기준)</div>
+        <div class="btn-grid cols-4" id="price-group">
+          <button type="button" class="opt-btn" data-price="1만원 이하">1만원 이하</button>
+          <button type="button" class="opt-btn" data-price="1~2만원">1~2만원</button>
+          <button type="button" class="opt-btn" data-price="2만원 이상">2만원 이상</button>
+          <button type="button" class="opt-btn active" data-price="상관없음">상관없음</button>
+        </div>
+      </div>
+
+      <!-- 5. 주차 가능 여부 -->
+      <div class="card">
+        <div class="section-title">🅿️ 주차 가능 여부</div>
+        <div class="btn-grid cols-2" id="parking-group">
+          <button type="button" class="opt-btn" data-parking="yes">식당·인근 주차장 있음</button>
+          <button type="button" class="opt-btn active" data-parking="no">주차 불필요</button>
+        </div>
+      </div>
+
+      <!-- 경고 알림 영역 -->
+      <div id="form-warning" class="warning-box hidden">
+        <span class="warning-icon">⚠️</span>
+        <span id="form-warning-text" class="warning-text"></span>
+      </div>
+
+      <!-- 6. 메인 룰렛 버튼 -->
+      <button id="btn-spin" type="button" class="roulette-btn">
+        🎲 오늘 점심 랜덤 룰렛 돌리기!
+      </button>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- [뷰 2]: 룰렛 롤링 화면 -->
+    <!-- ============================================================ -->
+    <section id="rolling-view" class="hidden">
+      <div id="rolling-card" class="rolling-card fade-in-content">
+        <div id="rolling-emoji" class="rolling-emoji">🍱</div>
+        <div id="rolling-menu" class="rolling-menu">메뉴 추첨 중</div>
+        <p id="rolling-status" class="rolling-status">주변 검증된 맛집을 탐색하고 있습니다... 🎲</p>
+      </div>
+    </section>
+
+    <!-- ============================================================ -->
+    <!-- [뷰 3]: 추천 결과 화면 -->
+    <!-- ============================================================ -->
+    <section id="result-view" class="hidden">
+      <!-- 당첨 메뉴 카드 -->
+      <div class="highlight-card fade-in-content">
+        <div id="result-emoji" class="result-emoji">🍱</div>
+        <div class="result-title-row">
+          <span class="party-icon">🎉</span>
+          <span id="result-menu" class="result-menu-name">김치찌개 당첨!</span>
+          <span class="party-icon">🎉</span>
+        </div>
+        <div id="result-subtitle" class="result-subtitle">점심 메뉴 추천 결과</div>
+      </div>
+
+      <!-- 오늘의 1픽 추천 밥집 -->
+      <div id="top-pick-card" class="highlight-card top-pick-card fade-in-content"></div>
+
+      <!-- 근처 다른 후보 -->
+      <div id="other-candidates-section" class="other-candidates-section hidden">
+        <div id="other-candidates-title" class="candidates-heading fade-in-content"></div>
+        <div id="other-candidates-grid" class="candidates-grid"></div>
+      </div>
+
+      <!-- 식당 위치 지도 -->
+      <div class="map-section fade-in-content">
+        <div class="section-title">🗺 식당 위치 지도</div>
+        <div class="map-caption">🔴 빨간 핀: 1픽 매장 / 🔵 파란 핀: 주변 후보 (카드를 눌러 위치 이동)</div>
+        <div id="map" class="map-container"></div>
+      </div>
+
+      <!-- 하단 액션 버튼 -->
+      <div class="result-actions fade-in-content">
+        <a id="btn-directions" href="#" target="_blank" rel="noopener noreferrer" class="action-link-btn">
+          🧭 길찾기 바로가기
+        </a>
+        <div class="result-action-row">
+          <button id="btn-respin" type="button" class="action-primary-btn">🎲 같은 조건 다시 돌리기</button>
+          <button id="btn-reset" type="button" class="action-secondary-btn">🔄 조건 다시 선택</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+  <script src="/app.js"></script>
+</body>
+</html>
